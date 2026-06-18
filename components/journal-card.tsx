@@ -1,6 +1,7 @@
 import type { Journal, JournalTag, Tag } from "@prisma/client";
 import Link from "next/link";
 import { formatDate } from "@/lib/journals";
+import { journalTypeLabel } from "@/lib/journals";
 import { StatusBadge } from "./status-badge";
 
 type JournalWithTopics = Journal & {
@@ -15,9 +16,9 @@ export function JournalCard({ journal }: { journal: JournalWithTopics }) {
         <div className="card-topline">
           <span className="journal-id">{journal.id}</span>
           <div className="card-badges">
-            {journal.type === "FIELD" ? (
-              <span className="journal-type-badge">Field</span>
-            ) : null}
+            <span className="journal-type-badge">
+              {journalTypeLabel(journal.type)}
+            </span>
             <StatusBadge status={journal.status} />
           </div>
         </div>

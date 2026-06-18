@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { JournalType } from "@prisma/client";
 import type { ImportantPageInput } from "@/lib/journals";
+import { journalTypeDetails } from "@/lib/journals";
 
 export type JournalFormDefaults = {
   id: string;
   title: string;
-  type: "STANDARD" | "FIELD";
+  type: JournalType;
   startDate: string;
   endDate: string;
   status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
@@ -41,16 +43,19 @@ export function JournalForm({
   defaults,
   submitLabel,
   originalId,
+  idSuggestions,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   defaults: JournalFormDefaults;
   submitLabel: string;
   originalId?: string;
+  idSuggestions: Record<JournalType, string>;
 }) {
   const [pages, setPages] = useState<ImportantPageInput[]>(
     defaults.importantPages,
   );
   const [journalId, setJournalId] = useState(defaults.id);
+  const [journalType, setJournalType] = useState<JournalType>(defaults.type);
   const [sensitiveExposure, setSensitiveExposure] = useState(
     defaults.publicShowLocation ||
       defaults.publicShowNotes ||
@@ -137,7 +142,7 @@ export function JournalForm({
     setPreviewData({
       id: String(data.get("id") || ""),
       title: String(data.get("title") || "Untitled journal"),
-      type: String(data.get("type") || "STANDARD"),
+      type: String(data.get("type") || "DAILY"),
       status: String(data.get("status") || "ACTIVE"),
       startDate: String(data.get("startDate") || ""),
       endDate: String(data.get("endDate") || ""),
@@ -221,9 +226,13 @@ export function JournalForm({
               <header className="public-journal-header">
                 <div className="journal-heading-meta">
                   <span className="journal-id">{String(previewData.id)}</span>
-                  {previewData.type === "FIELD" ? (
-                    <span className="journal-type-badge">Field journal</span>
-                  ) : null}
+                  <span className="journal-type-badge">
+                    {
+                      journalTypeDetails[
+                        previewData.type as JournalType
+                      ].label
+                    }
+                  </span>
                   {previewData.publicShowStatus ? (
                     <span className="status">
                       {String(previewData.status).toLowerCase()}
@@ -350,24 +359,24 @@ export function JournalForm({
               autoCapitalize="characters"
               name="id"
               onChange={(event) => setJournalId(event.target.value)}
-              pattern="J[0-9]{2,}"
-              placeholder="J01"
+              pattern={`${journalTypeDetails[journalType].prefix}-[0-9]{3}`}
+              placeholder={idSuggestions[journalType]}
               required
               value={journalId}
             />
             <small>
               {originalId
-                ? "Changing this value changes the NFC URL."
-                : "The next available ID is suggested automatically."}
+                ? `Use ${journalTypeDetails[journalType].prefix}- followed by three digits. Changing this value changes the signed-in archive URL.`
+                : `Next available ${journalTypeDetails[journalType].label.toLowerCase()} ID suggested automatically.`}
             </small>
           </label>
           {idChanged ? (
             <div className="wide id-change-warning" role="alert">
-              <strong>Private NFC URL will change</strong>
+              <strong>Signed-in archive URL will change</strong>
               <span>
-                Tags using <code>/j/{originalId}</code> must be rewritten with{" "}
-                <code>/j/{journalId.trim().toUpperCase()}</code>. The public
-                quick-view URL does not change.
+                Bookmarks using <code>/j/{originalId}</code> must be updated to{" "}
+                <code>/j/{journalId.trim().toUpperCase()}</code>. The opaque NFC
+                URL does not change.
               </span>
             </div>
           ) : null}
@@ -382,12 +391,25 @@ export function JournalForm({
           </label>
           <label>
             Journal type
-            <select defaultValue={defaults.type} name="type">
-              <option value="STANDARD">Standard journal</option>
+            <select
+              name="type"
+              onChange={(event) => {
+                const nextType = event.target.value as JournalType;
+                setJournalType(nextType);
+                setJournalId(
+                  originalId && nextType === defaults.type
+                    ? originalId
+                    : idSuggestions[nextType],
+                );
+              }}
+              value={journalType}
+            >
+              <option value="DAILY">Daily journal</option>
+              <option value="DATA">Data journal</option>
               <option value="FIELD">Field journal</option>
             </select>
             <small>
-              Field journals are identified separately throughout the archive.
+              The type determines the ID prefix and archive label.
             </small>
           </label>
           <label>
@@ -637,8 +659,8 @@ export function JournalForm({
           <span>
             <strong>Enable no-login NFC view</strong>
             <small>
-              Anyone with the unguessable public link can see the selected
-              information.
+              Anyone with the unguessable NFC link can see the selected
+              information while this is enabled.
             </small>
           </span>
         </label>

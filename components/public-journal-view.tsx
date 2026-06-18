@@ -8,6 +8,7 @@ import type {
 } from "@prisma/client";
 import { StatusBadge } from "@/components/status-badge";
 import { formatDate, safeExternalUrl } from "@/lib/journals";
+import { journalTypeLabel } from "@/lib/journals";
 
 type PublicJournalData = Journal & {
   topics: (JournalTag & { tag: Tag })[];
@@ -47,9 +48,9 @@ export function PublicJournalView({
         </div>
         <div className="journal-heading-meta">
           <span className="journal-id large-id">{journal.id}</span>
-          {journal.type === "FIELD" ? (
-            <span className="journal-type-badge">Field journal</span>
-          ) : null}
+          <span className="journal-type-badge">
+            {journalTypeLabel(journal.type)}
+          </span>
           {journal.publicShowStatus ? (
             <StatusBadge status={journal.status} />
           ) : null}

@@ -84,7 +84,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     ? (params.status as JournalStatus)
     : undefined;
   const requestedPage = Math.max(1, Number(params.page) || 1);
-  const type = ["FIELD", "STANDARD"].includes(params.type || "")
+  const type = ["DAILY", "DATA", "FIELD"].includes(params.type || "")
     ? (params.type as JournalType)
     : undefined;
 
@@ -188,8 +188,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           <span>Journal type</span>
           <select defaultValue={type || ""} name="type">
             <option value="">All types</option>
+            <option value="DAILY">Daily journals</option>
+            <option value="DATA">Data journals</option>
             <option value="FIELD">Field journals</option>
-            <option value="STANDARD">Standard journals</option>
           </select>
         </label>
         <button className="button primary" type="submit">

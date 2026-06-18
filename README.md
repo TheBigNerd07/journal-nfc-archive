@@ -1,21 +1,21 @@
 # Journal NFC Archive
 
 A self-hosted, mobile-friendly catalog for physical journals. Every journal has
-a stable address such as `/j/J01` that can be stored on an NFC tag. The same
-page also displays a QR code as a backup.
+a stable, opaque address such as `/nfc/4f8c...` that is stored on its NFC tag.
+The same page also displays a QR code as a backup.
 
 ## Features
 
 - Dashboard with journal status and archive statistics
 - Journal create, read, update, and delete flows
-- Stable NFC routes such as `/j/J01`
+- Type-specific archive IDs: `DLY-001`, `DAT-001`, and `FLD-001`
 - Copyable NFC URL and locally generated QR code
 - Optional no-login NFC quick view using an unguessable public URL
 - Per-journal controls for exactly which fields appear in the public view
-- Standard and field-journal classification
+- Daily, data, and field-journal classification
 - Installable PWA with an offline fallback and device-local form drafts
 - Camera/photo/PDF uploads stored in `/data/uploads`
-- Public-link preview, revoke, rotation, page visibility, and access logging
+- Public-view preview, disable, token replacement, page visibility, and access logging
 - Important-page index with page number, title, description, and tags
 - Search across journal metadata, topics, and important pages
 - Case-insensitive relevance-ranked search with status and topic filters
@@ -51,7 +51,7 @@ The SQLite database is persisted at `./data/journal.db`. Camera photos, images,
 and PDF uploads are persisted in `./data/uploads`.
 
 The startup script applies database migrations and safely runs the idempotent
-seed. The sample journal `J01` is created only when it does not already exist.
+seed. The sample journal `DLY-001` is created only when it does not already exist.
 
 ## Local development
 
@@ -83,18 +83,28 @@ npx prisma studio    # Inspect the SQLite database
 ## Adding a journal
 
 1. Sign in and select **Add journal**.
-2. Enter a unique ID in the form `J01`, `J02`, `J03`, and so on.
+2. Choose the journal type. The app suggests the next matching ID:
+   `DLY-001` for daily, `DAT-001` for data, or `FLD-001` for field journals.
 3. Add the journal dates, shelf location, topics, notes, and important pages.
 4. Select **Create journal**.
 5. The app opens the permanent journal page at `/j/[ID]`.
 
-Changing descriptive fields later does not change the NFC address. Changing the
-journal ID does change the address, so rewrite the tag if you edit an ID.
+Changing descriptive fields, journal type, archive ID, or public-view settings
+does not change the NFC address.
+
+Journal IDs are type-specific:
+
+- Daily journals: `DLY-001`, `DLY-002`, …
+- Data journals: `DAT-001`, `DAT-002`, …
+- Field journals: `FLD-001`, `FLD-002`, …
+
+The migration to this labeling system renumbers existing journals within each
+type in creation order. Existing opaque NFC links remain unchanged.
 
 ## Writing the NFC tag
 
 1. Open the journal detail page from the public hostname you want the tag to
-   use, for example `https://journals.example.com/j/J01`.
+   use, for example `https://journals.example.com/j/DLY-001`.
 2. Select **Copy URL** in the NFC address panel.
 3. Open an NFC-writing app on the iPhone, such as NFC Tools.
 4. Create a URL/URI record, paste the copied address, and write it to the tag.
@@ -105,11 +115,12 @@ The QR code on the detail page uses the same browser-visible address. This is
 important behind Cloudflare Tunnel or a reverse proxy: open the app through the
 public hostname before copying or scanning the URL.
 
-The **Full archive view** NFC URL requires authentication; once signed in, the
-session lasts 30 days on that browser. If the journal's public NFC view is
-enabled, use the **Quick public view** URL to open selected fields without
-signing in. Treat that URL like a private share link: anyone who has it can view
-the enabled information.
+The tag always stores `/nfc/[opaque-token]`. When the journal's public view is
+enabled, that URL opens selected fields without signing in. When it is disabled,
+the same URL requests authentication and then opens the full archive entry.
+Treat the URL like a private share link while public view is enabled. Replace
+the token only if it may have been exposed, because rotation requires rewriting
+the physical NFC tag.
 
 ## Reverse proxy and Cloudflare Tunnel
 

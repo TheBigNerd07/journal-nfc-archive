@@ -5,8 +5,8 @@ import {
   addImportantPage,
   deleteJournal,
   deleteJournalFile,
-  regeneratePublicLink,
-  revokePublicLink,
+  disablePublicView,
+  replaceExposedNfcToken,
 } from "@/app/actions";
 import { DeleteJournalButton } from "@/components/delete-journal-button";
 import { NfcTools } from "@/components/nfc-tools";
@@ -15,7 +15,12 @@ import { PublicLinkControls } from "@/components/public-link-controls";
 import { QuickPageForm } from "@/components/quick-page-form";
 import { StatusBadge } from "@/components/status-badge";
 import { prisma } from "@/lib/db";
-import { formatDate, formatDateTime, safeExternalUrl } from "@/lib/journals";
+import {
+  formatDate,
+  formatDateTime,
+  journalTypeLabel,
+  safeExternalUrl,
+} from "@/lib/journals";
 import { APP_VERSION } from "@/lib/version";
 
 type JournalPageProps = {
@@ -63,8 +68,8 @@ export default async function JournalPage({ params }: JournalPageProps) {
     .filter((value): value is string => Boolean(value));
   const deleteAction = deleteJournal.bind(null, journal.id);
   const addPageAction = addImportantPage.bind(null, journal.id);
-  const regenerateAction = regeneratePublicLink.bind(null, journal.id);
-  const revokeAction = revokePublicLink.bind(null, journal.id);
+  const replaceTokenAction = replaceExposedNfcToken.bind(null, journal.id);
+  const disablePublicViewAction = disablePublicView.bind(null, journal.id);
 
   return (
     <>
@@ -94,7 +99,6 @@ export default async function JournalPage({ params }: JournalPageProps) {
       </header>
 
       <NfcTools
-        journalId={journal.id}
         publicEnabled={journal.publicEnabled}
         publicSlug={journal.publicSlug}
       />
@@ -160,7 +164,7 @@ export default async function JournalPage({ params }: JournalPageProps) {
             <dl className="metadata-list">
               <div>
                 <dt>Type</dt>
-                <dd>{journal.type === "FIELD" ? "Field journal" : "Standard"}</dd>
+                <dd>{journalTypeLabel(journal.type)}</dd>
               </div>
               <div>
                 <dt>Location</dt>
@@ -253,14 +257,15 @@ export default async function JournalPage({ params }: JournalPageProps) {
           </span>
         </div>
         <p>
-          Public links expose only the fields selected in the journal editor.
-          Preview the result before writing or sharing the URL.
+          The NFC URL is permanent. When public access is enabled it exposes
+          only the fields selected in the journal editor; when disabled it
+          requires sign-in and opens the full archive entry.
         </p>
         <PublicLinkControls
           enabled={journal.publicEnabled}
           previewHref={`/nfc-preview/${journal.id}`}
-          regenerateAction={regenerateAction}
-          revokeAction={revokeAction}
+          replaceTokenAction={replaceTokenAction}
+          disableAction={disablePublicViewAction}
         />
         <div className="access-log">
           <div>

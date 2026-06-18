@@ -5,6 +5,7 @@ import { updateJournal } from "@/app/actions";
 import { JournalForm, type JournalFormDefaults } from "@/components/journal-form";
 import { prisma } from "@/lib/db";
 import { dateInputValue } from "@/lib/journals";
+import { nextJournalId } from "@/lib/journals";
 
 type EditJournalPageProps = {
   params: Promise<{ id: string }>;
@@ -38,6 +39,14 @@ export default async function EditJournalPage({
   });
 
   if (!journal) notFound();
+  const allIds = (
+    await prisma.journal.findMany({ select: { id: true } })
+  ).map(({ id }) => id);
+  const idSuggestions = {
+    DAILY: nextJournalId(allIds, "DAILY"),
+    DATA: nextJournalId(allIds, "DATA"),
+    FIELD: nextJournalId(allIds, "FIELD"),
+  };
 
   const defaults: JournalFormDefaults = {
     id: journal.id,
@@ -94,6 +103,7 @@ export default async function EditJournalPage({
       <JournalForm
         action={action}
         defaults={defaults}
+        idSuggestions={idSuggestions}
         originalId={journal.id}
         submitLabel="Save changes"
       />

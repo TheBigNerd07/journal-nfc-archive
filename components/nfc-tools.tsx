@@ -4,25 +4,18 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
 export function NfcTools({
-  journalId,
   publicEnabled,
   publicSlug,
 }: {
-  journalId: string;
   publicEnabled: boolean;
   publicSlug: string;
 }) {
-  const [mode, setMode] = useState<"public" | "private">(
-    publicEnabled ? "public" : "private",
-  );
   const [url, setUrl] = useState("");
   const [qrCode, setQrCode] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const path =
-      mode === "public" ? `/nfc/${publicSlug}` : `/j/${journalId}`;
-    const selectedUrl = `${window.location.origin}${path}`;
+    const selectedUrl = `${window.location.origin}/nfc/${publicSlug}`;
     setUrl(selectedUrl);
     setCopied(false);
     QRCode.toDataURL(selectedUrl, {
@@ -31,7 +24,7 @@ export function NfcTools({
       color: { dark: "#252b25", light: "#ffffff" },
       errorCorrectionLevel: "M",
     }).then(setQrCode);
-  }, [journalId, mode, publicSlug]);
+  }, [publicSlug]);
 
   async function copyUrl() {
     await navigator.clipboard.writeText(url);
@@ -43,32 +36,16 @@ export function NfcTools({
     <section className="nfc-card">
       <div className="nfc-copy">
         <p className="eyebrow">NFC address</p>
-        <h2>Choose the tap destination</h2>
-        <div className="nfc-mode-picker" role="group" aria-label="NFC link type">
-          <button
-            className={mode === "public" ? "active" : ""}
-            disabled={!publicEnabled}
-            onClick={() => setMode("public")}
-            type="button"
-          >
-            <strong>Quick public view</strong>
-            <span>No sign-in required</span>
-          </button>
-          <button
-            className={mode === "private" ? "active" : ""}
-            onClick={() => setMode("private")}
-            type="button"
-          >
-            <strong>Full archive view</strong>
-            <span>Sign-in required</span>
-          </button>
-        </div>
-        {!publicEnabled ? (
-          <p className="nfc-disabled-note">
-            Enable the public NFC view while editing this journal to use the
-            no-login link.
-          </p>
-        ) : null}
+        <h2>Permanent tag address</h2>
+        <p>
+          Write this URL to the NFC tag. It stays the same when the journal
+          title, type, archive ID, or public-view setting changes.
+        </p>
+        <p className="nfc-disabled-note">
+          {publicEnabled
+            ? "Currently opens the selected public fields without sign-in."
+            : "Currently requires sign-in, then opens the full archive entry."}
+        </p>
         <div className="url-copy-row">
           <code>{url}</code>
           <button className="button secondary compact" onClick={copyUrl}>
@@ -83,9 +60,7 @@ export function NfcTools({
         ) : (
           <div className="qr-placeholder" />
         )}
-        <span>
-          {mode === "public" ? "Public quick view" : "Private full view"}
-        </span>
+        <span>Stable NFC link</span>
       </div>
     </section>
   );

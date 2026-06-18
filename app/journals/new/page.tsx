@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createJournal } from "@/app/actions";
 import { JournalForm, type JournalFormDefaults } from "@/components/journal-form";
 import { prisma } from "@/lib/db";
+import { nextJournalId } from "@/lib/journals";
 
 export const metadata: Metadata = {
   title: "Add journal",
@@ -17,15 +18,16 @@ export default async function NewJournalPage({
 }: NewJournalPageProps) {
   const { error } = await searchParams;
   const journalIds = await prisma.journal.findMany({ select: { id: true } });
-  const highestId = journalIds.reduce((highest, journal) => {
-    const match = /^J(\d+)$/.exec(journal.id);
-    return match ? Math.max(highest, Number(match[1])) : highest;
-  }, 0);
-  const suggestedId = `J${String(highestId + 1).padStart(2, "0")}`;
+  const ids = journalIds.map(({ id }) => id);
+  const idSuggestions = {
+    DAILY: nextJournalId(ids, "DAILY"),
+    DATA: nextJournalId(ids, "DATA"),
+    FIELD: nextJournalId(ids, "FIELD"),
+  };
   const defaults: JournalFormDefaults = {
-    id: suggestedId,
+    id: idSuggestions.DAILY,
     title: "",
-    type: "STANDARD",
+    type: "DAILY",
     startDate: "",
     endDate: "",
     status: "ACTIVE",
@@ -67,6 +69,7 @@ export default async function NewJournalPage({
       <JournalForm
         action={createJournal}
         defaults={defaults}
+        idSuggestions={idSuggestions}
         submitLabel="Create journal"
       />
     </>

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { PublicJournalView } from "@/components/public-journal-view";
+import { makeSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +30,8 @@ export default async function PublicJournalPage({
   params,
 }: PublicJournalPageProps) {
   const { slug } = await params;
-  const journal = await prisma.journal.findFirst({
-    where: { publicSlug: slug, publicEnabled: true },
+  const journal = await prisma.journal.findUnique({
+    where: { publicSlug: slug },
     include: {
       topics: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
       importantPages: {
@@ -43,6 +44,14 @@ export default async function PublicJournalPage({
     },
   });
   if (!journal) notFound();
+
+  if (!journal.publicEnabled) {
+    const cookieStore = await cookies();
+    const signedIn =
+      cookieStore.get(SESSION_COOKIE)?.value === makeSessionToken();
+    if (signedIn) redirect(`/j/${encodeURIComponent(journal.id)}`);
+    redirect(`/login?next=${encodeURIComponent(`/nfc/${slug}`)}`);
+  }
 
   const requestHeaders = await headers();
   const forwarded = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim();

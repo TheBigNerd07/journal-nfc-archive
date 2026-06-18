@@ -3,13 +3,13 @@
 export function PublicLinkControls({
   enabled,
   previewHref,
-  regenerateAction,
-  revokeAction,
+  replaceTokenAction,
+  disableAction,
 }: {
   enabled: boolean;
   previewHref: string;
-  regenerateAction: () => void | Promise<void>;
-  revokeAction: () => void | Promise<void>;
+  replaceTokenAction: () => void | Promise<void>;
+  disableAction: () => void | Promise<void>;
 }) {
   return (
     <div className="public-link-controls">
@@ -17,12 +17,11 @@ export function PublicLinkControls({
         Preview public view
       </a>
       <form
-        action={regenerateAction}
+        action={replaceTokenAction}
         onSubmit={(event) => {
           if (
-            enabled &&
             !window.confirm(
-              "Regenerating the public link immediately invalidates the current NFC URL. Continue?",
+              "Replace the NFC token only if its URL may have been exposed. The current tag and QR code will stop working and must be rewritten. Continue?",
             )
           ) {
             event.preventDefault();
@@ -30,16 +29,16 @@ export function PublicLinkControls({
         }}
       >
         <button className="button secondary" type="submit">
-          {enabled ? "Regenerate public link" : "Enable new public link"}
+          Replace exposed NFC token
         </button>
       </form>
       {enabled ? (
         <form
-          action={revokeAction}
+          action={disableAction}
           onSubmit={(event) => {
             if (
               !window.confirm(
-                "Revoke public access? The current public NFC link will stop working immediately.",
+                "Disable the public view? The same NFC URL will require sign-in and then open the full archive.",
               )
             ) {
               event.preventDefault();
@@ -47,7 +46,7 @@ export function PublicLinkControls({
           }}
         >
           <button className="button danger-button" type="submit">
-            Revoke public link
+            Disable public view
           </button>
         </form>
       ) : null}
