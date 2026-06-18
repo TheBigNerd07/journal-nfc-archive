@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum JournalStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+model Journal {
+  id               String          @id
+  title            String
+  startDate        DateTime?
+  endDate          DateTime?
+  status           JournalStatus   @default(ACTIVE)
+  physicalLocation String?
+  description      String?
+  notes            String?
+  pdfScanLink      String?
+  fileLinks        String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  importantPages   ImportantPage[]
+  topics           JournalTag[]
+
+  @@index([status])
+  @@index([title])
+}
+
+model ImportantPage {
+  id          Int                @id @default(autoincrement())
+  sortOrder   Int                @default(0)
+  pageNumber  String
+  shortTitle  String
+  description String?
+  journalId   String
+  journal     Journal            @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  tags        ImportantPageTag[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([journalId, sortOrder])
+}
+
+model Tag {
+  id             Int                @id @default(autoincrement())
+  name           String             @unique
+  journals       JournalTag[]
+  importantPages ImportantPageTag[]
+}
+
+model JournalTag {
+  journalId String
+  tagId     Int
+  journal   Journal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([journalId, tagId])
+  @@index([tagId])
+}
+
+model ImportantPageTag {
+  importantPageId Int
+  tagId           Int
+  importantPage   ImportantPage @relation(fields: [importantPageId], references: [id], onDelete: Cascade)
+  tag             Tag           @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([importantPageId, tagId])
+  @@index([tagId])
+}
