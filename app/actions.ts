@@ -1,6 +1,9 @@
 "use server";
 
-import type { JournalStatus, Prisma } from "@prisma/client";
+import type { JournalStatus, JournalType } from "@prisma/client";
+import { randomBytes } from "node:crypto";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -27,6 +30,14 @@ function statusValue(value: string): JournalStatus {
     : "ACTIVE";
 }
 
+function typeValue(value: string): JournalType {
+  return value === "FIELD" ? "FIELD" : "STANDARD";
+}
+
+function checked(formData: FormData, key: string) {
+  return formData.get(key) === "on";
+}
+
 function tagConnections(names: string[]) {
   return names.map((name) => ({
     tag: {
@@ -44,6 +55,7 @@ function importantPageCreates(formData: FormData) {
     pageNumber: page.pageNumber,
     shortTitle: page.shortTitle,
     description: page.description || null,
+    publicVisible: page.publicVisible,
     tags: {
       create: tagConnections(parseTags(page.tags)),
     },
@@ -56,6 +68,7 @@ function journalData(formData: FormData) {
 
   return {
     title,
+    type: typeValue(text(formData, "type")),
     startDate: parseDate(formData.get("startDate")),
     endDate: parseDate(formData.get("endDate")),
     status: statusValue(text(formData, "status")),
@@ -64,6 +77,15 @@ function journalData(formData: FormData) {
     notes: optionalText(formData, "notes"),
     pdfScanLink: optionalText(formData, "pdfScanLink"),
     fileLinks: optionalText(formData, "fileLinks"),
+    publicEnabled: checked(formData, "publicEnabled"),
+    publicShowDates: checked(formData, "publicShowDates"),
+    publicShowStatus: checked(formData, "publicShowStatus"),
+    publicShowLocation: checked(formData, "publicShowLocation"),
+    publicShowDescription: checked(formData, "publicShowDescription"),
+    publicShowTopics: checked(formData, "publicShowTopics"),
+    publicShowPages: checked(formData, "publicShowPages"),
+    publicShowNotes: checked(formData, "publicShowNotes"),
+    publicShowFiles: checked(formData, "publicShowFiles"),
   };
 }
 
@@ -85,6 +107,7 @@ export async function createJournal(formData: FormData) {
     await prisma.journal.create({
       data: {
         id,
+        publicSlug: randomBytes(16).toString("hex"),
         ...journalData(formData),
         topics: {
           create: tagConnections(parseTags(formData.get("topics"))),
@@ -172,4 +195,58 @@ export async function deleteJournal(id: string) {
   revalidatePath("/");
   revalidatePath("/search");
   redirect("/");
+}
+
+export async function regeneratePublicLink(id: string) {
+  await prisma.journal.update({
+    where: { id },
+    data: {
+      publicEnabled: true,
+      publicSlug: randomBytes(16).toString("hex"),
+    },
+  });
+  revalidatePath(`/j/${id}`);
+  revalidatePath(`/j/${id}/edit`);
+  redirect(`/j/${id}`);
+}
+
+export async function revokePublicLink(id: string) {
+  await prisma.journal.update({
+    where: { id },
+    data: { publicEnabled: false },
+  });
+  revalidatePath(`/j/${id}`);
+  revalidatePath(`/j/${id}/edit`);
+  redirect(`/j/${id}`);
+}
+
+export async function addImportantPage(id: string, formData: FormData) {
+  const pageNumber = text(formData, "pageNumber");
+  const shortTitle = text(formData, "shortTitle");
+  if (!pageNumber || !shortTitle) return;
+  const count = await prisma.importantPage.count({ where: { journalId: id } });
+  await prisma.importantPage.create({
+    data: {
+      journalId: id,
+      pageNumber,
+      shortTitle,
+      description: optionalText(formData, "description"),
+      publicVisible: checked(formData, "publicVisible"),
+      sortOrder: count,
+    },
+  });
+  revalidatePath(`/j/${id}`);
+  const journal = await prisma.journal.findUnique({
+    where: { id },
+    select: { publicSlug: true },
+  });
+  if (journal) revalidatePath(`/nfc/${journal.publicSlug}`);
+}
+
+export async function deleteJournalFile(fileId: string, journalId: string) {
+  const file = await prisma.journalFile.delete({ where: { id: fileId } });
+  const uploadRoot =
+    process.env.UPLOAD_DIR || path.join(process.cwd(), "data", "uploads");
+  await unlink(path.join(uploadRoot, file.storedName)).catch(() => undefined);
+  revalidatePath(`/j/${journalId}`);
 }

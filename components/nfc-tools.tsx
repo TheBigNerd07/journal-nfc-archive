@@ -3,21 +3,35 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
-export function NfcTools({ journalId }: { journalId: string }) {
-  const [url, setUrl] = useState(`/j/${journalId}`);
+export function NfcTools({
+  journalId,
+  publicEnabled,
+  publicSlug,
+}: {
+  journalId: string;
+  publicEnabled: boolean;
+  publicSlug: string;
+}) {
+  const [mode, setMode] = useState<"public" | "private">(
+    publicEnabled ? "public" : "private",
+  );
+  const [url, setUrl] = useState("");
   const [qrCode, setQrCode] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const publicUrl = `${window.location.origin}/j/${journalId}`;
-    setUrl(publicUrl);
-    QRCode.toDataURL(publicUrl, {
+    const path =
+      mode === "public" ? `/nfc/${publicSlug}` : `/j/${journalId}`;
+    const selectedUrl = `${window.location.origin}${path}`;
+    setUrl(selectedUrl);
+    setCopied(false);
+    QRCode.toDataURL(selectedUrl, {
       width: 360,
       margin: 2,
       color: { dark: "#252b25", light: "#ffffff" },
       errorCorrectionLevel: "M",
     }).then(setQrCode);
-  }, [journalId]);
+  }, [journalId, mode, publicSlug]);
 
   async function copyUrl() {
     await navigator.clipboard.writeText(url);
@@ -29,11 +43,32 @@ export function NfcTools({ journalId }: { journalId: string }) {
     <section className="nfc-card">
       <div className="nfc-copy">
         <p className="eyebrow">NFC address</p>
-        <h2>Tap destination</h2>
-        <p>
-          Write this exact URL to the journal’s NFC tag. The QR code is a
-          camera-friendly backup.
-        </p>
+        <h2>Choose the tap destination</h2>
+        <div className="nfc-mode-picker" role="group" aria-label="NFC link type">
+          <button
+            className={mode === "public" ? "active" : ""}
+            disabled={!publicEnabled}
+            onClick={() => setMode("public")}
+            type="button"
+          >
+            <strong>Quick public view</strong>
+            <span>No sign-in required</span>
+          </button>
+          <button
+            className={mode === "private" ? "active" : ""}
+            onClick={() => setMode("private")}
+            type="button"
+          >
+            <strong>Full archive view</strong>
+            <span>Sign-in required</span>
+          </button>
+        </div>
+        {!publicEnabled ? (
+          <p className="nfc-disabled-note">
+            Enable the public NFC view while editing this journal to use the
+            no-login link.
+          </p>
+        ) : null}
         <div className="url-copy-row">
           <code>{url}</code>
           <button className="button secondary compact" onClick={copyUrl}>
@@ -43,13 +78,14 @@ export function NfcTools({ journalId }: { journalId: string }) {
       </div>
       <div className="qr-frame">
         {qrCode ? (
-          // QR codes are generated locally from the current page origin.
           // eslint-disable-next-line @next/next/no-img-element
           <img alt={`QR code for ${url}`} height="164" src={qrCode} width="164" />
         ) : (
           <div className="qr-placeholder" />
         )}
-        <span>Scan to open {journalId}</span>
+        <span>
+          {mode === "public" ? "Public quick view" : "Private full view"}
+        </span>
       </div>
     </section>
   );

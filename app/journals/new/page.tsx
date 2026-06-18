@@ -25,6 +25,7 @@ export default async function NewJournalPage({
   const defaults: JournalFormDefaults = {
     id: suggestedId,
     title: "",
+    type: "STANDARD",
     startDate: "",
     endDate: "",
     status: "ACTIVE",
@@ -35,6 +36,15 @@ export default async function NewJournalPage({
     pdfScanLink: "",
     fileLinks: "",
     importantPages: [],
+    publicEnabled: false,
+    publicShowDates: true,
+    publicShowStatus: true,
+    publicShowLocation: false,
+    publicShowDescription: true,
+    publicShowTopics: true,
+    publicShowPages: true,
+    publicShowNotes: false,
+    publicShowFiles: false,
   };
 
   return (

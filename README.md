@@ -10,6 +10,12 @@ page also displays a QR code as a backup.
 - Journal create, read, update, and delete flows
 - Stable NFC routes such as `/j/J01`
 - Copyable NFC URL and locally generated QR code
+- Optional no-login NFC quick view using an unguessable public URL
+- Per-journal controls for exactly which fields appear in the public view
+- Standard and field-journal classification
+- Installable PWA with an offline fallback and device-local form drafts
+- Camera/photo/PDF uploads stored in `/data/uploads`
+- Public-link preview, revoke, rotation, page visibility, and access logging
 - Important-page index with page number, title, description, and tags
 - Search across journal metadata, topics, and important pages
 - Case-insensitive relevance-ranked search with status and topic filters
@@ -41,9 +47,8 @@ page also displays a QR code as a backup.
 5. Open [http://localhost:3000](http://localhost:3000) and sign in with the
    configured `APP_USERNAME` and `APP_PASSWORD`.
 
-The SQLite database is persisted at `./data/journal.db`. The container also
-creates `/data/uploads` so a future upload feature can use the same persistent
-volume. This version stores file and scan links; it does not upload files.
+The SQLite database is persisted at `./data/journal.db`. Camera photos, images,
+and PDF uploads are persisted in `./data/uploads`.
 
 The startup script applies database migrations and safely runs the idempotent
 seed. The sample journal `J01` is created only when it does not already exist.
@@ -100,8 +105,11 @@ The QR code on the detail page uses the same browser-visible address. This is
 important behind Cloudflare Tunnel or a reverse proxy: open the app through the
 public hostname before copying or scanning the URL.
 
-Authentication is required after following an NFC URL. Once signed in, the
-session lasts 30 days on that browser.
+The **Full archive view** NFC URL requires authentication; once signed in, the
+session lasts 30 days on that browser. If the journal's public NFC view is
+enabled, use the **Quick public view** URL to open selected fields without
+signing in. Treat that URL like a private share link: anyone who has it can view
+the enabled information.
 
 ## Reverse proxy and Cloudflare Tunnel
 

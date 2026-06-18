@@ -1,4 +1,4 @@
-import type { JournalStatus, Prisma } from "@prisma/client";
+import type { JournalStatus, JournalType, Prisma } from "@prisma/client";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { JournalCard } from "@/components/journal-card";
@@ -12,6 +12,7 @@ type SearchPageProps = {
     q?: string;
     status?: string;
     topic?: string;
+    type?: string;
     page?: string;
   }>;
 };
@@ -83,10 +84,16 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     ? (params.status as JournalStatus)
     : undefined;
   const requestedPage = Math.max(1, Number(params.page) || 1);
+  const type = ["FIELD", "STANDARD"].includes(params.type || "")
+    ? (params.type as JournalType)
+    : undefined;
 
   const [candidates, tags] = await Promise.all([
     prisma.journal.findMany({
-      where: status ? { status } : undefined,
+      where: {
+        ...(status ? { status } : {}),
+        ...(type ? { type } : {}),
+      },
       include: {
         topics: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
         importantPages: {
@@ -124,12 +131,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
-  const hasFilters = Boolean(query || topic || status);
+  const hasFilters = Boolean(query || topic || status || type);
 
   function pageHref(page: number) {
     const search = new URLSearchParams();
     if (params.q?.trim()) search.set("q", params.q.trim());
     if (status) search.set("status", status);
+    if (type) search.set("type", type);
     if (params.topic?.trim()) search.set("topic", params.topic.trim());
     if (page > 1) search.set("page", String(page));
     return `/search?${search.toString()}`;
@@ -174,6 +182,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 {tag.name}
               </option>
             ))}
+          </select>
+        </label>
+        <label>
+          <span>Journal type</span>
+          <select defaultValue={type || ""} name="type">
+            <option value="">All types</option>
+            <option value="FIELD">Field journals</option>
+            <option value="STANDARD">Standard journals</option>
           </select>
         </label>
         <button className="button primary" type="submit">

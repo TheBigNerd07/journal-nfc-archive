@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#f4f0e8"/>
+  <path d="M112 72h244c24 0 44 20 44 44v280c0 24-20 44-44 44H112V72Z" fill="#485b47"/>
+  <path d="M112 72h38v368h-38c-22 0-40-18-40-40V112c0-22 18-40 40-40Z" fill="#344534"/>
+  <text x="252" y="330" text-anchor="middle" fill="#fff" font-family="Georgia,serif" font-size="220">J</text>
+</svg>

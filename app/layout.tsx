@@ -8,6 +8,16 @@ export const metadata: Metadata = {
     template: "%s · Journal NFC Archive",
   },
   description: "A private NFC-linked archive for physical journals.",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Journal Archive",
+  },
 };
 
 export const viewport: Viewport = {

@@ -14,7 +14,12 @@ export function JournalCard({ journal }: { journal: JournalWithTopics }) {
       <Link aria-label={`Open ${journal.title}`} href={`/j/${journal.id}`}>
         <div className="card-topline">
           <span className="journal-id">{journal.id}</span>
-          <StatusBadge status={journal.status} />
+          <div className="card-badges">
+            {journal.type === "FIELD" ? (
+              <span className="journal-type-badge">Field</span>
+            ) : null}
+            <StatusBadge status={journal.status} />
+          </div>
         </div>
         <h2>{journal.title}</h2>
         <p className="date-range">

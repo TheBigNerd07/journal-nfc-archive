@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteJournal } from "@/app/actions";
+import {
+  addImportantPage,
+  deleteJournal,
+  deleteJournalFile,
+  regeneratePublicLink,
+  revokePublicLink,
+} from "@/app/actions";
 import { DeleteJournalButton } from "@/components/delete-journal-button";
 import { NfcTools } from "@/components/nfc-tools";
+import { PhotoUploader } from "@/components/photo-uploader";
+import { PublicLinkControls } from "@/components/public-link-controls";
+import { QuickPageForm } from "@/components/quick-page-form";
 import { StatusBadge } from "@/components/status-badge";
 import { prisma } from "@/lib/db";
-import { formatDate, safeExternalUrl } from "@/lib/journals";
+import { formatDate, formatDateTime, safeExternalUrl } from "@/lib/journals";
+import { APP_VERSION } from "@/lib/version";
 
 type JournalPageProps = {
   params: Promise<{ id: string }>;
@@ -35,6 +45,12 @@ export default async function JournalPage({ params }: JournalPageProps) {
         },
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       },
+      files: { orderBy: { createdAt: "desc" } },
+      publicAccesses: {
+        orderBy: { createdAt: "desc" },
+        take: 8,
+      },
+      _count: { select: { publicAccesses: true } },
     },
   });
 
@@ -46,6 +62,9 @@ export default async function JournalPage({ params }: JournalPageProps) {
     .map((value) => safeExternalUrl(value.trim()))
     .filter((value): value is string => Boolean(value));
   const deleteAction = deleteJournal.bind(null, journal.id);
+  const addPageAction = addImportantPage.bind(null, journal.id);
+  const regenerateAction = regeneratePublicLink.bind(null, journal.id);
+  const revokeAction = revokePublicLink.bind(null, journal.id);
 
   return (
     <>
@@ -59,6 +78,9 @@ export default async function JournalPage({ params }: JournalPageProps) {
         <div>
           <div className="journal-heading-meta">
             <span className="journal-id large-id">{journal.id}</span>
+            {journal.publicEnabled ? (
+              <span className="public-enabled-badge">Public NFC enabled</span>
+            ) : null}
             <StatusBadge status={journal.status} />
           </div>
           <h1>{journal.title}</h1>
@@ -71,7 +93,11 @@ export default async function JournalPage({ params }: JournalPageProps) {
         </Link>
       </header>
 
-      <NfcTools journalId={journal.id} />
+      <NfcTools
+        journalId={journal.id}
+        publicEnabled={journal.publicEnabled}
+        publicSlug={journal.publicSlug}
+      />
 
       <div className="detail-layout">
         <div className="detail-main">
@@ -91,6 +117,7 @@ export default async function JournalPage({ params }: JournalPageProps) {
               </div>
               <span>{journal.importantPages.length} entries</span>
             </div>
+            <QuickPageForm action={addPageAction} />
             {journal.importantPages.length ? (
               <div className="page-index">
                 {journal.importantPages.map((page) => (
@@ -131,6 +158,10 @@ export default async function JournalPage({ params }: JournalPageProps) {
           <section>
             <h2>Catalog details</h2>
             <dl className="metadata-list">
+              <div>
+                <dt>Type</dt>
+                <dd>{journal.type === "FIELD" ? "Field journal" : "Standard"}</dd>
+              </div>
               <div>
                 <dt>Location</dt>
                 <dd>{journal.physicalLocation || "Not set"}</dd>
@@ -180,8 +211,77 @@ export default async function JournalPage({ params }: JournalPageProps) {
               </div>
             </section>
           ) : null}
+          <section>
+            <h2>Uploaded files</h2>
+            <PhotoUploader journalId={journal.id} />
+            {journal.files.length ? (
+              <div className="uploaded-file-list">
+                {journal.files.map((file) => (
+                  <div key={file.id}>
+                    <a href={`/media/${file.id}`} target="_blank">
+                      {file.originalName}
+                    </a>
+                    <form
+                      action={deleteJournalFile.bind(
+                        null,
+                        file.id,
+                        journal.id,
+                      )}
+                    >
+                      <button className="text-button danger" type="submit">
+                        Delete
+                      </button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">No local uploads.</p>
+            )}
+          </section>
         </aside>
       </div>
+
+      <section className="public-management">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Deployment safeguard</p>
+            <h2>Public NFC access</h2>
+          </div>
+          <span className={journal.publicEnabled ? "public-on" : "public-off"}>
+            {journal.publicEnabled ? "Enabled" : "Disabled"}
+          </span>
+        </div>
+        <p>
+          Public links expose only the fields selected in the journal editor.
+          Preview the result before writing or sharing the URL.
+        </p>
+        <PublicLinkControls
+          enabled={journal.publicEnabled}
+          previewHref={`/nfc-preview/${journal.id}`}
+          regenerateAction={regenerateAction}
+          revokeAction={revokeAction}
+        />
+        <div className="access-log">
+          <div>
+            <strong>{journal._count.publicAccesses}</strong>
+            <span>Total public opens</span>
+          </div>
+          <div className="access-events">
+            {journal.publicAccesses.length ? (
+              journal.publicAccesses.map((access) => (
+                <span key={access.id}>
+                  {formatDateTime(access.createdAt)}
+                  {access.userAgent?.includes("iPhone") ? " · iPhone" : ""}
+                </span>
+              ))
+            ) : (
+              <span>No public opens recorded yet.</span>
+            )}
+          </div>
+        </div>
+        <small className="version-note">Application version {APP_VERSION}</small>
+      </section>
 
       <section className="danger-zone">
         <div>

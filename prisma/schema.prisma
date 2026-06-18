@@ -13,9 +13,15 @@ enum JournalStatus {
   ARCHIVED
 }
 
+enum JournalType {
+  STANDARD
+  FIELD
+}
+
 model Journal {
   id               String          @id
   title            String
+  type             JournalType     @default(STANDARD)
   startDate        DateTime?
   endDate          DateTime?
   status           JournalStatus   @default(ACTIVE)
@@ -24,12 +30,25 @@ model Journal {
   notes            String?
   pdfScanLink      String?
   fileLinks        String?
+  publicEnabled    Boolean         @default(false)
+  publicSlug       String          @unique
+  publicShowDates  Boolean         @default(true)
+  publicShowStatus Boolean         @default(true)
+  publicShowLocation Boolean       @default(false)
+  publicShowDescription Boolean    @default(true)
+  publicShowTopics Boolean         @default(true)
+  publicShowPages  Boolean         @default(true)
+  publicShowNotes  Boolean         @default(false)
+  publicShowFiles  Boolean         @default(false)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   importantPages   ImportantPage[]
   topics           JournalTag[]
+  files            JournalFile[]
+  publicAccesses   PublicAccess[]
 
   @@index([status])
+  @@index([type])
   @@index([title])
 }
 
@@ -39,6 +58,7 @@ model ImportantPage {
   pageNumber  String
   shortTitle  String
   description String?
+  publicVisible Boolean           @default(true)
   journalId   String
   journal     Journal            @relation(fields: [journalId], references: [id], onDelete: Cascade)
   tags        ImportantPageTag[]
@@ -46,6 +66,30 @@ model ImportantPage {
   updatedAt   DateTime           @updatedAt
 
   @@index([journalId, sortOrder])
+}
+
+model JournalFile {
+  id           String   @id
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  size         Int
+  journalId    String
+  journal      Journal  @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([journalId, createdAt])
+}
+
+model PublicAccess {
+  id        Int      @id @default(autoincrement())
+  journalId String
+  journal   Journal  @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([journalId, createdAt])
 }
 
 model Tag {

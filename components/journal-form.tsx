@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ImportantPageInput } from "@/lib/journals";
 
 export type JournalFormDefaults = {
   id: string;
   title: string;
+  type: "STANDARD" | "FIELD";
   startDate: string;
   endDate: string;
   status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
@@ -16,6 +17,15 @@ export type JournalFormDefaults = {
   pdfScanLink: string;
   fileLinks: string;
   importantPages: ImportantPageInput[];
+  publicEnabled: boolean;
+  publicShowDates: boolean;
+  publicShowStatus: boolean;
+  publicShowLocation: boolean;
+  publicShowDescription: boolean;
+  publicShowTopics: boolean;
+  publicShowPages: boolean;
+  publicShowNotes: boolean;
+  publicShowFiles: boolean;
 };
 
 const emptyPage: ImportantPageInput = {
@@ -23,6 +33,7 @@ const emptyPage: ImportantPageInput = {
   shortTitle: "",
   description: "",
   tags: "",
+  publicVisible: true,
 };
 
 export function JournalForm({
@@ -40,9 +51,110 @@ export function JournalForm({
     defaults.importantPages,
   );
   const [journalId, setJournalId] = useState(defaults.id);
+  const [sensitiveExposure, setSensitiveExposure] = useState(
+    defaults.publicShowLocation ||
+      defaults.publicShowNotes ||
+      defaults.publicShowFiles,
+  );
+  const formRef = useRef<HTMLFormElement>(null);
+  const draftKey = `journal-draft:${originalId || "new"}`;
+  const [savedDraft, setSavedDraft] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState("Drafts save on this device");
+  const [previewData, setPreviewData] = useState<Record<
+    string,
+    string | boolean
+  > | null>(null);
   const idChanged = Boolean(
     originalId && journalId.trim().toUpperCase() !== originalId,
   );
+
+  useEffect(() => {
+    setSavedDraft(window.localStorage.getItem(draftKey));
+  }, [draftKey]);
+
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    let timer: number | undefined;
+
+    const saveDraft = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const values = Object.fromEntries(new FormData(form).entries());
+        const draft = JSON.stringify({
+          values,
+          pages,
+          savedAt: new Date().toISOString(),
+        });
+        window.localStorage.setItem(draftKey, draft);
+        setDraftStatus("Draft saved on this device");
+      }, 450);
+    };
+
+    form.addEventListener("input", saveDraft);
+    form.addEventListener("change", saveDraft);
+    return () => {
+      form.removeEventListener("input", saveDraft);
+      form.removeEventListener("change", saveDraft);
+      window.clearTimeout(timer);
+    };
+  }, [draftKey, pages]);
+
+  function restoreDraft() {
+    if (!savedDraft || !formRef.current) return;
+    try {
+      const draft = JSON.parse(savedDraft) as {
+        values: Record<string, string>;
+        pages: ImportantPageInput[];
+      };
+      Object.entries(draft.values).forEach(([name, value]) => {
+        const field = formRef.current?.elements.namedItem(name);
+        if (
+          field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement ||
+          field instanceof HTMLSelectElement
+        ) {
+          if (field instanceof HTMLInputElement && field.type === "checkbox") {
+            field.checked = value === "on";
+          } else {
+            field.value = value;
+          }
+        }
+      });
+      setJournalId(draft.values.id || defaults.id);
+      setPages(draft.pages || []);
+      setSavedDraft(null);
+      setDraftStatus("Draft restored");
+    } catch {
+      window.localStorage.removeItem(draftKey);
+      setSavedDraft(null);
+    }
+  }
+
+  function openLivePreview() {
+    if (!formRef.current) return;
+    const data = new FormData(formRef.current);
+    setPreviewData({
+      id: String(data.get("id") || ""),
+      title: String(data.get("title") || "Untitled journal"),
+      type: String(data.get("type") || "STANDARD"),
+      status: String(data.get("status") || "ACTIVE"),
+      startDate: String(data.get("startDate") || ""),
+      endDate: String(data.get("endDate") || ""),
+      physicalLocation: String(data.get("physicalLocation") || ""),
+      description: String(data.get("description") || ""),
+      topics: String(data.get("topics") || ""),
+      notes: String(data.get("notes") || ""),
+      publicShowDates: data.has("publicShowDates"),
+      publicShowStatus: data.has("publicShowStatus"),
+      publicShowLocation: data.has("publicShowLocation"),
+      publicShowDescription: data.has("publicShowDescription"),
+      publicShowTopics: data.has("publicShowTopics"),
+      publicShowPages: data.has("publicShowPages"),
+      publicShowNotes: data.has("publicShowNotes"),
+      publicShowFiles: data.has("publicShowFiles"),
+    });
+  }
 
   function updatePage(
     index: number,
@@ -78,17 +190,145 @@ export function JournalForm({
     <form
       action={action}
       className="journal-form"
+      ref={formRef}
       onSubmit={(event) => {
         if (
           idChanged &&
           !window.confirm(
-            `Changing ${originalId} to ${journalId.trim().toUpperCase()} changes the NFC URL. Continue only if you will rewrite the physical NFC tag.`,
+            `Changing ${originalId} to ${journalId.trim().toUpperCase()} changes the private full-view URL. Continue if you understand that NFC tags using the private link must be rewritten. The public quick-view link stays the same.`,
           )
         ) {
           event.preventDefault();
+          return;
         }
+        window.localStorage.removeItem(draftKey);
       }}
     >
+      {previewData ? (
+        <div className="live-preview-overlay" role="dialog" aria-modal="true">
+          <div className="live-preview-shell">
+            <div className="preview-banner">
+              Live preview · unsaved changes
+              <button
+                aria-label="Close preview"
+                onClick={() => setPreviewData(null)}
+                type="button"
+              >
+                ×
+              </button>
+            </div>
+            <div className="public-journal preview-journal">
+              <header className="public-journal-header">
+                <div className="journal-heading-meta">
+                  <span className="journal-id">{String(previewData.id)}</span>
+                  {previewData.type === "FIELD" ? (
+                    <span className="journal-type-badge">Field journal</span>
+                  ) : null}
+                  {previewData.publicShowStatus ? (
+                    <span className="status">
+                      {String(previewData.status).toLowerCase()}
+                    </span>
+                  ) : null}
+                </div>
+                <h1>{String(previewData.title)}</h1>
+                {previewData.publicShowDates ? (
+                  <p className="journal-dates">
+                    {String(previewData.startDate) || "No start date"} —{" "}
+                    {String(previewData.endDate) || "Present"}
+                  </p>
+                ) : null}
+              </header>
+              {previewData.publicShowDescription &&
+              previewData.description ? (
+                <section className="public-section lead-section">
+                  <p>{String(previewData.description)}</p>
+                </section>
+              ) : null}
+              {previewData.publicShowLocation &&
+              previewData.physicalLocation ? (
+                <section className="public-quick-fact">
+                  <span>Physical location</span>
+                  <strong>{String(previewData.physicalLocation)}</strong>
+                </section>
+              ) : null}
+              {previewData.publicShowTopics && previewData.topics ? (
+                <section className="public-section">
+                  <p className="eyebrow">Major topics</p>
+                  <div className="tag-row">
+                    {String(previewData.topics)
+                      .split(",")
+                      .map((topic) => topic.trim())
+                      .filter(Boolean)
+                      .map((topic) => (
+                        <span className="tag" key={topic}>
+                          {topic}
+                        </span>
+                      ))}
+                  </div>
+                </section>
+              ) : null}
+              {previewData.publicShowPages && pages.some((page) => page.publicVisible) ? (
+                <section className="public-section">
+                  <p className="eyebrow">Important pages</p>
+                  <div className="public-page-list">
+                    {pages
+                      .filter((page) => page.publicVisible)
+                      .map((page, index) => (
+                        <article className="public-page-entry" key={index}>
+                          <div className="page-number">
+                            <small>Page</small>
+                            <strong>{page.pageNumber || "—"}</strong>
+                          </div>
+                          <div>
+                            <h2>{page.shortTitle || "Untitled page"}</h2>
+                            {page.description ? <p>{page.description}</p> : null}
+                          </div>
+                        </article>
+                      ))}
+                  </div>
+                </section>
+              ) : null}
+              {previewData.publicShowNotes && previewData.notes ? (
+                <section className="public-section">
+                  <p className="eyebrow">Notes</p>
+                  <p className="public-notes">{String(previewData.notes)}</p>
+                </section>
+              ) : null}
+              {previewData.publicShowFiles ? (
+                <section className="public-section">
+                  <p className="eyebrow">Files and scans</p>
+                  <p className="muted">
+                    Saved links and uploads will appear here.
+                  </p>
+                </section>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {savedDraft ? (
+        <div className="draft-banner">
+          <div>
+            <strong>Unsaved device draft found</strong>
+            <span>Restore your last offline or interrupted edit.</span>
+          </div>
+          <div>
+            <button className="button secondary compact" onClick={restoreDraft} type="button">
+              Restore draft
+            </button>
+            <button
+              className="text-button danger"
+              onClick={() => {
+                window.localStorage.removeItem(draftKey);
+                setSavedDraft(null);
+              }}
+              type="button"
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      ) : null}
       <input
         name="importantPages"
         type="hidden"
@@ -123,11 +363,11 @@ export function JournalForm({
           </label>
           {idChanged ? (
             <div className="wide id-change-warning" role="alert">
-              <strong>NFC URL will change</strong>
+              <strong>Private NFC URL will change</strong>
               <span>
-                The existing tag points to <code>/j/{originalId}</code>. After
-                saving, rewrite it with{" "}
-                <code>/j/{journalId.trim().toUpperCase()}</code>.
+                Tags using <code>/j/{originalId}</code> must be rewritten with{" "}
+                <code>/j/{journalId.trim().toUpperCase()}</code>. The public
+                quick-view URL does not change.
               </span>
             </div>
           ) : null}
@@ -139,6 +379,16 @@ export function JournalForm({
               placeholder="Senior Year"
               required
             />
+          </label>
+          <label>
+            Journal type
+            <select defaultValue={defaults.type} name="type">
+              <option value="STANDARD">Standard journal</option>
+              <option value="FIELD">Field journal</option>
+            </select>
+            <small>
+              Field journals are identified separately throughout the archive.
+            </small>
           </label>
           <label>
             Status
@@ -201,7 +451,7 @@ export function JournalForm({
             <p>Create a quick index into the physical journal.</p>
           </div>
         </div>
-        <div className="important-page-list">
+        <div className="important-page-list" id="important-pages">
           {pages.length > 1 ? (
             <div className="page-list-tools">
               <span>Display order is saved with the journal.</span>
@@ -300,6 +550,25 @@ export function JournalForm({
                     value={page.tags}
                   />
                 </label>
+                <label className="wide page-public-toggle">
+                  <input
+                    checked={page.publicVisible}
+                    onChange={(event) =>
+                      setPages((current) =>
+                        current.map((entry, pageIndex) =>
+                          pageIndex === index
+                            ? {
+                                ...entry,
+                                publicVisible: event.target.checked,
+                              }
+                            : entry,
+                        ),
+                      )
+                    }
+                    type="checkbox"
+                  />
+                  <span>Show this page in the public NFC view</span>
+                </label>
               </div>
             </div>
           ))}
@@ -349,7 +618,109 @@ export function JournalForm({
         </div>
       </section>
 
+      <section className="form-section public-view-section">
+        <div className="form-section-heading">
+          <span>04</span>
+          <div>
+            <h2>Public NFC view</h2>
+            <p>
+              Choose what can be opened from the NFC tag without signing in.
+            </p>
+          </div>
+        </div>
+        <label className="public-enable">
+          <input
+            defaultChecked={defaults.publicEnabled}
+            name="publicEnabled"
+            type="checkbox"
+          />
+          <span>
+            <strong>Enable no-login NFC view</strong>
+            <small>
+              Anyone with the unguessable public link can see the selected
+              information.
+            </small>
+          </span>
+        </label>
+        <fieldset className="public-field-picker">
+          <legend>Information visible without signing in</legend>
+          {[
+            ["publicShowDates", "Dates", defaults.publicShowDates],
+            ["publicShowStatus", "Status", defaults.publicShowStatus],
+            [
+              "publicShowLocation",
+              "Physical location",
+              defaults.publicShowLocation,
+            ],
+            [
+              "publicShowDescription",
+              "Description",
+              defaults.publicShowDescription,
+            ],
+            ["publicShowTopics", "Major topics", defaults.publicShowTopics],
+            [
+              "publicShowPages",
+              "Important pages",
+              defaults.publicShowPages,
+            ],
+            ["publicShowNotes", "Notes", defaults.publicShowNotes],
+            [
+              "publicShowFiles",
+              "PDF and file links",
+              defaults.publicShowFiles,
+            ],
+          ].map(([name, label, enabled]) => (
+            <label className="check-card" key={String(name)}>
+              <input
+                defaultChecked={Boolean(enabled)}
+                name={String(name)}
+                onChange={() => {
+                  window.setTimeout(() => {
+                    const form = formRef.current;
+                    setSensitiveExposure(
+                      ["publicShowLocation", "publicShowNotes", "publicShowFiles"].some(
+                        (fieldName) =>
+                          (
+                            form?.elements.namedItem(
+                              fieldName,
+                            ) as HTMLInputElement | null
+                          )?.checked,
+                      ),
+                    );
+                  });
+                }}
+                type="checkbox"
+              />
+              <span>{String(label)}</span>
+            </label>
+          ))}
+        </fieldset>
+        {sensitiveExposure ? (
+          <div className="privacy-warning" role="alert">
+            <strong>Sensitive information selected</strong>
+            <span>
+              Anyone with the public NFC link may see location, private notes,
+              or attached files. Use Preview public view before sharing it.
+            </span>
+          </div>
+        ) : null}
+        <div className="public-preview-actions">
+          <button
+            className="button secondary"
+            onClick={openLivePreview}
+            type="button"
+          >
+            Preview unsaved public view
+          </button>
+        </div>
+        <p className="privacy-note">
+          Notes, physical location, and file links are hidden by default because
+          they are more likely to contain private information.
+        </p>
+      </section>
+
       <div className="form-actions">
+        <span className="draft-status">{draftStatus}</span>
         <button className="button primary" type="submit">
           {submitLabel}
         </button>

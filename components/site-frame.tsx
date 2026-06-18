@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
+import { PwaControls } from "@/components/pwa-controls";
+import { APP_VERSION } from "@/lib/version";
 
 export function SiteFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLogin = pathname === "/login";
+  const isPublicNfc =
+    pathname.startsWith("/nfc/") || pathname.startsWith("/nfc-preview/");
 
-  if (isLogin) {
-    return <main className="login-page">{children}</main>;
-  }
+  if (isLogin) return <main className="login-page">{children}</main>;
+  if (isPublicNfc) return <main className="public-nfc-page">{children}</main>;
 
   return (
     <>
@@ -29,6 +32,7 @@ export function SiteFrame({ children }: { children: React.ReactNode }) {
             <Link className="nav-add" href="/journals/new">
               Add journal
             </Link>
+            <PwaControls />
             <form action={logout}>
               <button className="nav-logout" type="submit">
                 Log out
@@ -39,7 +43,7 @@ export function SiteFrame({ children }: { children: React.ReactNode }) {
       </header>
       <main className="page-shell">{children}</main>
       <footer className="site-footer">
-        Journal NFC Archive · Private collection
+        Journal NFC Archive · Private collection · v{APP_VERSION}
       </footer>
     </>
   );

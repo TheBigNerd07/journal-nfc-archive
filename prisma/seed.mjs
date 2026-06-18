@@ -15,6 +15,7 @@ async function main() {
     update: {},
     create: {
       id: "J01",
+      publicSlug: "example-j01-public-view",
       title: "Senior Year",
       startDate: new Date("2024-11-10T00:00:00.000Z"),
       endDate: new Date("2025-10-31T00:00:00.000Z"),

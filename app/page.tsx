@@ -1,4 +1,4 @@
-import type { JournalStatus, Prisma } from "@prisma/client";
+import type { JournalStatus, JournalType, Prisma } from "@prisma/client";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { JournalCard } from "@/components/journal-card";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 9;
 
 type HomePageProps = {
-  searchParams: Promise<{ page?: string; status?: string }>;
+  searchParams: Promise<{ page?: string; status?: string; type?: string }>;
 };
 
 export default async function HomePage({ searchParams }: HomePageProps) {
@@ -21,18 +21,22 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     ? (params.status as JournalStatus)
     : undefined;
   const requestedPage = Math.max(1, Number(params.page) || 1);
-  const where: Prisma.JournalWhereInput = status ? { status } : {};
+  const type = params.type === "FIELD" ? ("FIELD" as JournalType) : undefined;
+  const where: Prisma.JournalWhereInput = {
+    ...(status ? { status } : {}),
+    ...(type ? { type } : {}),
+  };
 
-  const [total, active, completed, archived, pages] = await Promise.all([
+  const [total, active, completed, archived, field, pages, filteredTotal] =
+    await Promise.all([
     prisma.journal.count(),
     prisma.journal.count({ where: { status: "ACTIVE" } }),
     prisma.journal.count({ where: { status: "COMPLETED" } }),
     prisma.journal.count({ where: { status: "ARCHIVED" } }),
+    prisma.journal.count({ where: { type: "FIELD" } }),
     prisma.importantPage.count(),
+    prisma.journal.count({ where }),
   ]);
-  const filteredTotal = status
-    ? { ACTIVE: active, COMPLETED: completed, ARCHIVED: archived }[status]
-    : total;
   const totalPages = Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE));
   const currentPage = Math.min(requestedPage, totalPages);
   const journals = await prisma.journal.findMany({
@@ -47,12 +51,25 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   });
 
   function dashboardHref(nextStatus?: JournalStatus) {
-    return nextStatus ? `/?status=${nextStatus}` : "/";
+    const search = new URLSearchParams();
+    if (nextStatus) search.set("status", nextStatus);
+    if (type) search.set("type", type);
+    const query = search.toString();
+    return query ? `/?${query}` : "/";
+  }
+
+  function typeHref(nextType?: JournalType) {
+    const search = new URLSearchParams();
+    if (status) search.set("status", status);
+    if (nextType) search.set("type", nextType);
+    const query = search.toString();
+    return query ? `/?${query}` : "/";
   }
 
   function pageHref(page: number) {
     const search = new URLSearchParams();
     if (status) search.set("status", status);
+    if (type) search.set("type", type);
     if (page > 1) search.set("page", String(page));
     const query = search.toString();
     return query ? `/?${query}` : "/";
@@ -95,6 +112,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <strong>{pages}</strong>
           <span>Important pages</span>
         </div>
+        <div>
+          <strong>{field}</strong>
+          <span>Field journals</span>
+        </div>
       </section>
 
       <div className="section-heading">
@@ -126,6 +147,18 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           href={dashboardHref("ARCHIVED")}
         >
           Archived <span>{archived}</span>
+        </Link>
+      </div>
+      <div className="type-shortcuts" aria-label="Filter by journal type">
+        <span>Type</span>
+        <Link className={!type ? "active" : ""} href={typeHref()}>
+          All journals
+        </Link>
+        <Link
+          className={type === "FIELD" ? "active" : ""}
+          href={typeHref("FIELD")}
+        >
+          Field journals <span>{field}</span>
         </Link>
       </div>
 

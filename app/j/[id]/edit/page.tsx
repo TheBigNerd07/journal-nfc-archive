@@ -42,6 +42,7 @@ export default async function EditJournalPage({
   const defaults: JournalFormDefaults = {
     id: journal.id,
     title: journal.title,
+    type: journal.type,
     startDate: dateInputValue(journal.startDate),
     endDate: dateInputValue(journal.endDate),
     status: journal.status,
@@ -56,7 +57,17 @@ export default async function EditJournalPage({
       shortTitle: page.shortTitle,
       description: page.description || "",
       tags: page.tags.map(({ tag }) => tag.name).join(", "),
+      publicVisible: page.publicVisible,
     })),
+    publicEnabled: journal.publicEnabled,
+    publicShowDates: journal.publicShowDates,
+    publicShowStatus: journal.publicShowStatus,
+    publicShowLocation: journal.publicShowLocation,
+    publicShowDescription: journal.publicShowDescription,
+    publicShowTopics: journal.publicShowTopics,
+    publicShowPages: journal.publicShowPages,
+    publicShowNotes: journal.publicShowNotes,
+    publicShowFiles: journal.publicShowFiles,
   };
 
   const action = updateJournal.bind(null, journal.id);

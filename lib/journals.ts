@@ -5,6 +5,7 @@ export type ImportantPageInput = {
   shortTitle: string;
   description: string;
   tags: string;
+  publicVisible: boolean;
 };
 
 export function normalizeJournalId(value: string) {
@@ -45,6 +46,7 @@ export function parseImportantPages(value: FormDataEntryValue | null) {
         shortTitle: String(page.shortTitle || "").trim(),
         description: String(page.description || "").trim(),
         tags: String(page.tags || "").trim(),
+        publicVisible: page.publicVisible !== false,
       }))
       .filter((page) => page.pageNumber && page.shortTitle);
   } catch {
@@ -74,6 +76,16 @@ export function formatDate(date: Date | null) {
 
 export function dateInputValue(date: Date | null | undefined) {
   return date ? date.toISOString().slice(0, 10) : "";
+}
+
+export function formatDateTime(date: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
 export function safeExternalUrl(value: string | null | undefined) {
