@@ -11,10 +11,11 @@ const topicNames = [
 
 async function main() {
   await prisma.journal.upsert({
-    where: { id: "J01" },
+    where: { id: "DLY-001" },
     update: {},
     create: {
-      id: "J01",
+      id: "DLY-001",
+      type: "DAILY",
       publicSlug: "example-j01-public-view",
       title: "Senior Year",
       startDate: new Date("2024-11-10T00:00:00.000Z"),

@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import {
   normalizeJournalId,
+  journalIdExample,
   parseDate,
   parseImportantPages,
   parseTags,
@@ -31,7 +32,9 @@ function statusValue(value: string): JournalStatus {
 }
 
 function typeValue(value: string): JournalType {
-  return value === "FIELD" ? "FIELD" : "STANDARD";
+  return ["DAILY", "DATA", "FIELD"].includes(value)
+    ? (value as JournalType)
+    : "DAILY";
 }
 
 function checked(formData: FormData, key: string) {
@@ -95,11 +98,12 @@ function errorRedirect(path: string, message: string): never {
 
 export async function createJournal(formData: FormData) {
   const id = normalizeJournalId(text(formData, "id"));
+  const type = typeValue(text(formData, "type"));
 
-  if (!validJournalId(id)) {
+  if (!validJournalId(id, type)) {
     errorRedirect(
       "/journals/new",
-      "Journal ID must start with J and contain at least two digits, such as J01.",
+      `This journal type requires an ID like ${journalIdExample(type)}.`,
     );
   }
 
@@ -137,11 +141,12 @@ export async function createJournal(formData: FormData) {
 
 export async function updateJournal(currentId: string, formData: FormData) {
   const id = normalizeJournalId(text(formData, "id"));
+  const type = typeValue(text(formData, "type"));
 
-  if (!validJournalId(id)) {
+  if (!validJournalId(id, type)) {
     errorRedirect(
       `/j/${currentId}/edit`,
-      "Journal ID must start with J and contain at least two digits, such as J01.",
+      `This journal type requires an ID like ${journalIdExample(type)}.`,
     );
   }
 
@@ -197,20 +202,26 @@ export async function deleteJournal(id: string) {
   redirect("/");
 }
 
-export async function regeneratePublicLink(id: string) {
-  await prisma.journal.update({
+export async function replaceExposedNfcToken(id: string) {
+  const current = await prisma.journal.findUniqueOrThrow({
+    where: { id },
+    select: { publicSlug: true },
+  });
+  const journal = await prisma.journal.update({
     where: { id },
     data: {
-      publicEnabled: true,
       publicSlug: randomBytes(16).toString("hex"),
     },
+    select: { publicSlug: true },
   });
   revalidatePath(`/j/${id}`);
   revalidatePath(`/j/${id}/edit`);
+  revalidatePath(`/nfc/${current.publicSlug}`);
+  revalidatePath(`/nfc/${journal.publicSlug}`);
   redirect(`/j/${id}`);
 }
 
-export async function revokePublicLink(id: string) {
+export async function disablePublicView(id: string) {
   await prisma.journal.update({
     where: { id },
     data: { publicEnabled: false },

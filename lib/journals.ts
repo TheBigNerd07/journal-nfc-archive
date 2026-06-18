@@ -1,4 +1,4 @@
-import type { JournalStatus } from "@prisma/client";
+import type { JournalStatus, JournalType } from "@prisma/client";
 
 export type ImportantPageInput = {
   pageNumber: string;
@@ -12,8 +12,38 @@ export function normalizeJournalId(value: string) {
   return value.trim().toUpperCase();
 }
 
-export function validJournalId(value: string) {
-  return /^J\d{2,}$/.test(value);
+export const journalTypeDetails = {
+  DAILY: { label: "Daily journal", plural: "Daily journals", prefix: "DLY" },
+  DATA: { label: "Data journal", plural: "Data journals", prefix: "DAT" },
+  FIELD: { label: "Field journal", plural: "Field journals", prefix: "FLD" },
+} satisfies Record<
+  JournalType,
+  { label: string; plural: string; prefix: string }
+>;
+
+export function journalTypeLabel(type: JournalType) {
+  return journalTypeDetails[type].label;
+}
+
+export function journalIdPattern(type: JournalType) {
+  return new RegExp(`^${journalTypeDetails[type].prefix}-\\d{3}$`);
+}
+
+export function validJournalId(value: string, type: JournalType) {
+  return journalIdPattern(type).test(value);
+}
+
+export function journalIdExample(type: JournalType) {
+  return `${journalTypeDetails[type].prefix}-001`;
+}
+
+export function nextJournalId(ids: string[], type: JournalType) {
+  const prefix = journalTypeDetails[type].prefix;
+  const highest = ids.reduce((current, id) => {
+    const match = new RegExp(`^${prefix}-(\\d{3})$`).exec(id);
+    return match ? Math.max(current, Number(match[1])) : current;
+  }, 0);
+  return `${prefix}-${String(highest + 1).padStart(3, "0")}`;
 }
 
 export function parseDate(value: FormDataEntryValue | null) {

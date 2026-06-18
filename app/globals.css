@@ -256,7 +256,7 @@ nav form {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: rgba(255, 253, 248, 0.6);
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .stats div {
@@ -1677,10 +1677,6 @@ select:focus {
   }
 
   .stats div:nth-child(3) {
-    border-right: 0;
-  }
-
-  .stats div:nth-child(6) {
     border-right: 0;
   }
 

@@ -21,22 +21,36 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     ? (params.status as JournalStatus)
     : undefined;
   const requestedPage = Math.max(1, Number(params.page) || 1);
-  const type = params.type === "FIELD" ? ("FIELD" as JournalType) : undefined;
+  const type = ["DAILY", "DATA", "FIELD"].includes(params.type || "")
+    ? (params.type as JournalType)
+    : undefined;
   const where: Prisma.JournalWhereInput = {
     ...(status ? { status } : {}),
     ...(type ? { type } : {}),
   };
 
-  const [total, active, completed, archived, field, pages, filteredTotal] =
+  const [
+    total,
+    active,
+    completed,
+    archived,
+    daily,
+    data,
+    field,
+    pages,
+    filteredTotal,
+  ] =
     await Promise.all([
-    prisma.journal.count(),
-    prisma.journal.count({ where: { status: "ACTIVE" } }),
-    prisma.journal.count({ where: { status: "COMPLETED" } }),
-    prisma.journal.count({ where: { status: "ARCHIVED" } }),
-    prisma.journal.count({ where: { type: "FIELD" } }),
-    prisma.importantPage.count(),
-    prisma.journal.count({ where }),
-  ]);
+      prisma.journal.count(),
+      prisma.journal.count({ where: { status: "ACTIVE" } }),
+      prisma.journal.count({ where: { status: "COMPLETED" } }),
+      prisma.journal.count({ where: { status: "ARCHIVED" } }),
+      prisma.journal.count({ where: { type: "DAILY" } }),
+      prisma.journal.count({ where: { type: "DATA" } }),
+      prisma.journal.count({ where: { type: "FIELD" } }),
+      prisma.importantPage.count(),
+      prisma.journal.count({ where }),
+    ]);
   const totalPages = Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE));
   const currentPage = Math.min(requestedPage, totalPages);
   const journals = await prisma.journal.findMany({
@@ -97,24 +111,20 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <span>Total journals</span>
         </div>
         <div>
-          <strong>{active}</strong>
-          <span>Active</span>
+          <strong>{daily}</strong>
+          <span>Daily journals</span>
         </div>
         <div>
-          <strong>{completed}</strong>
-          <span>Completed</span>
-        </div>
-        <div>
-          <strong>{archived}</strong>
-          <span>Archived</span>
-        </div>
-        <div>
-          <strong>{pages}</strong>
-          <span>Important pages</span>
+          <strong>{data}</strong>
+          <span>Data journals</span>
         </div>
         <div>
           <strong>{field}</strong>
           <span>Field journals</span>
+        </div>
+        <div>
+          <strong>{pages}</strong>
+          <span>Important pages</span>
         </div>
       </section>
 
@@ -155,10 +165,22 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           All journals
         </Link>
         <Link
+          className={type === "DAILY" ? "active" : ""}
+          href={typeHref("DAILY")}
+        >
+          Daily <span>{daily}</span>
+        </Link>
+        <Link
+          className={type === "DATA" ? "active" : ""}
+          href={typeHref("DATA")}
+        >
+          Data <span>{data}</span>
+        </Link>
+        <Link
           className={type === "FIELD" ? "active" : ""}
           href={typeHref("FIELD")}
         >
-          Field journals <span>{field}</span>
+          Field <span>{field}</span>
         </Link>
       </div>
 
